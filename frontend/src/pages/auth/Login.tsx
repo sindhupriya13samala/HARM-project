@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Activity, User, Stethoscope, Shield } from 'lucide-react';
 import { useAuth, UserRole } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
+import ConnectionTest from '../../components/ConnectionTest';
 
 const roleIcons = {
   patient: User,
@@ -150,6 +151,11 @@ export function Login() {
                   Create Account
                 </Link>
               </p>
+            </div>
+
+            {/* Connection Test */}
+            <div className="mt-6">
+              <ConnectionTest />
             </div>
 
             {/* Demo Credentials */}

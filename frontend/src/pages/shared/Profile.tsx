@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../contexts/AuthContext';
+import ImageUpload from '../../components/ImageUpload';
+import apiService from '../../services/api';
 
 const specialties = [
   'Cardiology', 'Neurology', 'Pediatrics', 'Orthopedics', 'Dermatology',
@@ -13,6 +15,8 @@ const specialties = [
 export function Profile() {
   const { user } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
+  const [profileImage, setProfileImage] = useState<File | null>(null);
+  const [profileImageUrl, setProfileImageUrl] = useState<string>(user?.avatar || '');
   const [formData, setFormData] = useState({
     name: user?.name || '',
     email: user?.email || '',
@@ -34,10 +38,43 @@ export function Profile() {
     });
   };
 
-  const handleSave = () => {
-    // Here you would typically save to backend
-    setIsEditing(false);
-    // Show success message
+  const handleImageChange = (imageFile: File | null, previewUrl: string) => {
+    setProfileImage(imageFile);
+    setProfileImageUrl(previewUrl);
+  };
+
+  const handleSave = async () => {
+    try {
+      // Update profile data first (without image for now)
+      const profileData = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        bio: formData.bio
+      };
+
+      console.log('Saving profile data:', profileData);
+      await apiService.updateProfile(profileData);
+      
+      // Upload image after profile is saved (optional)
+      if (profileImage) {
+        try {
+          const uploadResult = await apiService.uploadProfileImage(profileImage);
+          setProfileImageUrl(`http://localhost:5000${uploadResult.imagePath}`);
+          console.log('Image uploaded successfully:', uploadResult);
+        } catch (imageError) {
+          console.warn('Image upload failed, but profile was saved:', imageError);
+          // Don't fail the whole save if image upload fails
+        }
+      }
+      
+      setIsEditing(false);
+      setProfileImage(null); // Clear the file after successful upload
+      alert('Profile updated successfully!');
+    } catch (error) {
+      console.error('Error saving profile:', error);
+      alert(`Error saving profile: ${error.message || 'Please try again.'}`);
+    }
   };
 
   const handleCancel = () => {
@@ -55,6 +92,9 @@ export function Profile() {
       employeeId: 'EMP001',
       bio: 'Dedicated healthcare professional committed to providing excellent patient care and advancing medical knowledge through continuous learning and innovation.'
     });
+    // Reset image to original
+    setProfileImage(null);
+    setProfileImageUrl(user?.avatar || '');
     setIsEditing(false);
   };
 
@@ -229,18 +269,38 @@ export function Profile() {
         <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full transform translate-x-16 -translate-y-16"></div>
         <div className="absolute bottom-0 left-0 w-24 h-24 bg-white opacity-10 rounded-full transform -translate-x-12 translate-y-12"></div>
         
+        {/* Floating Edit Button - Only visible when not editing */}
+        {!isEditing && (
+          <div className="absolute top-4 right-4">
+            <Button
+              onClick={() => setIsEditing(true)}
+              size="sm"
+              className="bg-white bg-opacity-20 border-white border-opacity-30 text-white hover:bg-white hover:bg-opacity-30 backdrop-blur-sm"
+            >
+              <Edit3 className="w-4 h-4 mr-1" />
+              Edit
+            </Button>
+          </div>
+        )}
+        
         <div className="relative flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-6">
           <div className="relative">
-            <div className="w-32 h-32 bg-white rounded-full flex items-center justify-center shadow-lg">
-              <img
-                src={user?.avatar || 'https://randomuser.me/api/portraits/men/1.jpg'}
-                alt={user?.name}
-                className="w-28 h-28 rounded-full object-cover"
+            {isEditing ? (
+              <ImageUpload
+                currentImage={profileImageUrl}
+                onImageChange={handleImageChange}
+                className="mx-auto"
+                size="lg"
               />
-            </div>
-            <button className="absolute bottom-2 right-2 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg hover:shadow-xl transition-shadow">
-              <Camera className="w-4 h-4 text-gray-600" />
-            </button>
+            ) : (
+              <div className="w-32 h-32 bg-white rounded-full flex items-center justify-center shadow-lg">
+                <img
+                  src={profileImageUrl || user?.avatar || 'https://randomuser.me/api/portraits/men/1.jpg'}
+                  alt={user?.name}
+                  className="w-28 h-28 rounded-full object-cover"
+                />
+              </div>
+            )}
           </div>
           
           <div className="text-center md:text-left flex-1">
@@ -263,12 +323,12 @@ export function Profile() {
             </p>
           </div>
 
-          <div className="flex space-x-2">
+          <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
             {!isEditing ? (
               <Button
                 onClick={() => setIsEditing(true)}
                 variant="outline"
-                className="bg-white bg-opacity-20 border-white border-opacity-30 text-white hover:bg-white hover:bg-opacity-30"
+                className="bg-white bg-opacity-20 border-white border-opacity-30 text-white hover:bg-white hover:bg-opacity-30 px-6 py-2"
               >
                 <Edit3 className="w-4 h-4 mr-2" />
                 Edit Profile
@@ -277,15 +337,15 @@ export function Profile() {
               <>
                 <Button
                   onClick={handleSave}
-                  className="bg-white text-gray-900 hover:bg-gray-100"
+                  className="bg-white text-gray-900 hover:bg-gray-100 px-6 py-2"
                 >
                   <Save className="w-4 h-4 mr-2" />
-                  Save
+                  Save Changes
                 </Button>
                 <Button
                   onClick={handleCancel}
                   variant="outline"
-                  className="bg-transparent border-white border-opacity-30 text-white hover:bg-white hover:bg-opacity-20"
+                  className="bg-transparent border-white border-opacity-30 text-white hover:bg-white hover:bg-opacity-20 px-6 py-2"
                 >
                   <X className="w-4 h-4 mr-2" />
                   Cancel

@@ -1,16 +1,40 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, User, Bell } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { mockAppointments, mockNotifications } from '../../data/mockData';
 import { useAuth } from '../../contexts/AuthContext';
+import apiService from '../../services/api';
 
 export function PatientDashboard() {
   const { user } = useAuth();
-  const userAppointments = mockAppointments.filter(apt => apt.patientId === user?.id);
-  const upcomingAppointments = userAppointments.filter(apt => apt.status === 'confirmed' || apt.status === 'pending');
-  const unreadNotifications = mockNotifications.filter(n => !n.read);
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    loadAppointments();
+  }, []);
+
+  const loadAppointments = async () => {
+    try {
+      setLoading(true);
+      const data = await apiService.getPatientAppointments();
+      setAppointments(data);
+    } catch (err) {
+      console.error('Error loading appointments:', err);
+      setError('Failed to load appointments');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const upcomingAppointments = appointments.filter(apt => 
+    apt.status === 'scheduled' || apt.status === 'confirmed'
+  );
+  const completedAppointments = appointments.filter(apt => 
+    apt.status === 'completed'
+  );
 
   return (
     <div className="space-y-6">
@@ -50,7 +74,7 @@ export function PatientDashboard() {
             </div>
             <div>
               <p className="text-2xl font-bold text-gray-900">
-                {userAppointments.filter(apt => apt.status === 'completed').length}
+                {completedAppointments.length}
               </p>
               <p className="text-sm text-gray-600">Completed Visits</p>
             </div>
@@ -75,7 +99,7 @@ export function PatientDashboard() {
               <Bell className="w-6 h-6 text-red-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{unreadNotifications.length}</p>
+              <p className="text-2xl font-bold text-gray-900">0</p>
               <p className="text-sm text-gray-600">New Notifications</p>
             </div>
           </CardContent>
@@ -89,7 +113,19 @@ export function PatientDashboard() {
             <h3 className="text-lg font-semibold">Upcoming Appointments</h3>
           </CardHeader>
           <CardContent className="space-y-4">
-            {upcomingAppointments.length > 0 ? (
+            {loading ? (
+              <div className="text-center py-8 text-gray-500">
+                <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                <p>Loading appointments...</p>
+              </div>
+            ) : error ? (
+              <div className="text-center py-8 text-red-500">
+                <p>{error}</p>
+                <Button onClick={loadAppointments} className="mt-4" size="sm">
+                  Retry
+                </Button>
+              </div>
+            ) : upcomingAppointments.length > 0 ? (
               upcomingAppointments.map((appointment) => (
                 <div key={appointment.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center space-x-4">
@@ -97,14 +133,14 @@ export function PatientDashboard() {
                       <User className="w-6 h-6 text-blue-600" />
                     </div>
                     <div>
-                      <p className="font-medium text-gray-900">{appointment.doctorName}</p>
-                      <p className="text-sm text-gray-600">{appointment.type}</p>
+                      <p className="font-medium text-gray-900">{appointment.doctor_name}</p>
+                      <p className="text-sm text-gray-600">{appointment.doctor_specialty}</p>
                       <p className="text-sm text-gray-500">
-                        {appointment.date} at {appointment.time}
+                        {new Date(appointment.appointment_date).toLocaleDateString()} at {appointment.appointment_time}
                       </p>
                     </div>
                   </div>
-                  <Badge variant={appointment.status as any}>
+                  <Badge variant={appointment.status === 'scheduled' ? 'info' : 'success'}>
                     {appointment.status}
                   </Badge>
                 </div>
@@ -127,23 +163,13 @@ export function PatientDashboard() {
             <h3 className="text-lg font-semibold">Recent Notifications</h3>
           </CardHeader>
           <CardContent className="space-y-4">
-            {mockNotifications.slice(0, 3).map((notification) => (
-              <div key={notification.id} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
-                <div className={`w-2 h-2 rounded-full mt-2 ${
-                  notification.type === 'warning' ? 'bg-yellow-400' :
-                  notification.type === 'error' ? 'bg-red-400' :
-                  notification.type === 'success' ? 'bg-green-400' :
-                  'bg-blue-400'
-                }`}></div>
-                <div className="flex-1">
-                  <p className="font-medium text-sm text-gray-900">{notification.title}</p>
-                  <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
-                  <p className="text-xs text-gray-400 mt-2">
-                    {new Date(notification.timestamp).toLocaleDateString()}
-                  </p>
-                </div>
-              </div>
-            ))}
+            <div className="text-center py-8 text-gray-500">
+              <Bell className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+              <p>No notifications yet</p>
+              <p className="text-sm text-gray-400 mt-1">
+                You'll see important updates here
+              </p>
+            </div>
           </CardContent>
         </Card>
       </div>

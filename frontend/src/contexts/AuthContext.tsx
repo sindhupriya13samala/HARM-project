@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
+import apiService from '../services/api';
 
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
@@ -51,35 +52,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
 
   const login = async (email: string, password: string, role: UserRole): Promise<boolean> => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const foundUser = dummyUsers.find(u => u.email === email && u.role === role);
-    if (foundUser) {
-      setUser(foundUser);
-      return true;
+    try {
+      const response = await apiService.login(email, password);
+      
+      if (response.token && response.user) {
+        // Store token in localStorage
+        localStorage.setItem('token', response.token);
+        
+        // Set user in context
+        setUser({
+          id: response.user.id.toString(),
+          email: response.user.email,
+          name: response.user.name,
+          role: response.user.role,
+          avatar: `https://randomuser.me/api/portraits/men/${Math.floor(Math.random() * 50)}.jpg`
+        });
+        
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Login failed:', error);
+      return false;
     }
-    return false;
   };
 
   const register = async (name: string, email: string, password: string, role: UserRole = 'patient', additionalData?: any): Promise<boolean> => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const newUser: User = {
-      id: Date.now().toString(),
-      email,
-      name,
-      role,
-      avatar: `https://randomuser.me/api/portraits/men/${Math.floor(Math.random() * 50)}.jpg`,
-      specialty: additionalData?.specialty
-    };
-    
-    setUser(newUser);
-    return true;
+    try {
+      const response = await apiService.register({
+        name,
+        email,
+        password,
+        role,
+        phone: additionalData?.phone || ''
+      });
+      
+      if (response.userId) {
+        // Registration successful, now login
+        return await login(email, password, role);
+      }
+      return false;
+    } catch (error) {
+      console.error('Registration failed:', error);
+      return false;
+    }
   };
 
   const logout = () => {
+    localStorage.removeItem('token');
     setUser(null);
   };
 
